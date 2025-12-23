@@ -1,6 +1,7 @@
 package main
 
 import (
+	"crypto/sha1"
 	"fmt"
 	"strconv"
 )
@@ -19,6 +20,7 @@ type TorrentInfo struct {
 	PieceLength int
 	Pieces      []byte
 	Files       []TorrentFile
+	Length      int
 }
 type TorrentFile struct {
 	Length int
@@ -63,7 +65,24 @@ func ParseTorrent(data []byte) (TorrentMeta, error) {
 	if !ok {
 		return meta, fmt.Errorf("cannot parse info dict")
 	}
-	meta.Info, _ = parseTorrentInfo(infoMap)
+	info, err := parseTorrentInfo(infoMap)
+	if err != nil {
+		return meta, err
+	}
+	meta.Info = info
+
+	infoStart := locateInfoDict(data)
+	if infoStart < 0 {
+		return meta, fmt.Errorf("info dictionary not found")
+	}
+	ir := data[infoStart:]
+	_, consumed, err := Decode(ir)
+	if err != nil {
+		return meta, err
+	}
+	rawInfo := ir[:consumed]
+	sum := sha1.Sum(rawInfo)
+	meta.InfoHash = append([]byte(nil), sum[:]...)
 	return meta, nil
 }
 
@@ -78,9 +97,21 @@ func parseTorrentInfo(data map[string]interface{}) (TorrentInfo, error) {
 	if p, ok := data["pieces"].(string); ok {
 		ti.Pieces = []byte(p)
 	}
-	files, ok := data["files"].([]interface{})
-	if ok {
+	if files, ok := data["files"].([]interface{}); ok && len(files) > 0 {
 		ti.Files = parseFile(files)
+		total := 0
+		for _, f := range ti.Files {
+			total += f.Length
+		}
+		ti.Length = total
+	} else if length, ok := data["length"].(int); ok {
+		ti.Length = length
+		ti.Files = []TorrentFile{
+			{
+				Length: length,
+				Path:   []string{ti.Name},
+			},
+		}
 	}
 	return ti, nil
 }
@@ -93,13 +124,14 @@ func parseFile(files []interface{}) []TorrentFile {
 			paths, ok := r["path"].([]interface{})
 			if ok {
 				for _, path := range paths {
-					p, ok := path.(string)
-					if ok {
+					if p, ok := path.(string); ok {
 						f.Path = append(f.Path, p)
 					}
 				}
 			}
-			f.Length = r["length"].(int)
+			if length, ok := r["length"].(int); ok {
+				f.Length = length
+			}
 			rf = append(rf, f)
 		}
 	}
@@ -123,6 +155,16 @@ func firstByte(s []byte, b byte) int {
 	for i := 0; i < len(s); i++ {
 		if s[i] == b {
 			return i
+		}
+	}
+	return -1
+}
+
+func locateInfoDict(s []byte) int {
+	tar := []byte("4:info")
+	for i := 0; i <= len(s)-len(tar); i++ {
+		if string(s[i:i+len(tar)]) == string(tar) {
+			return i + len(tar)
 		}
 	}
 	return -1

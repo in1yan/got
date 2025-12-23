@@ -17,8 +17,28 @@ func main() {
 	if err != nil {
 		fmt.Println(err)
 	}
+
 	fmt.Println(td.Announce)
-	resp, err := http.Get(td.Announce)
+
+	fmt.Println(td.InfoHash)
+
+	left := td.Info.Length
+	announceUrl := td.Announce +
+
+		"?info_hash=" + UrlEncodeBytes(td.InfoHash) +
+
+		"&peer_id=" + UrlEncodeBytes(GeneratePeerID()) +
+
+		"&port=6881" +
+
+		"&uploaded=0" +
+
+		"&downloaded=0" +
+
+		"&left=" + fmt.Sprintf("%d", left) +
+		"&compact=1"
+
+	resp, err := http.Get(announceUrl)
 	if err != nil {
 		fmt.Println("Error fetching: ", err)
 	}
@@ -27,4 +47,9 @@ func main() {
 		fmt.Println("Error fetching: ", err)
 	}
 	fmt.Println(string(body))
+	decoded, _, err := Decode(body)
+	if err != nil {
+		fmt.Println("Error decoding resp: ", err)
+	}
+	fmt.Print(decoded)
 }

@@ -2,54 +2,35 @@ package main
 
 import (
 	"fmt"
-	"io"
-	"net/http"
+	"net"
 	"os"
+	"time"
 )
 
 func main() {
-	file, err := os.ReadFile("torrents/invincible-compendiums_archive.torrent")
-
+	file, err := os.ReadFile("torrents/debian-13.2.0-amd64-netinst.iso.torrent")
 	if err != nil {
 		fmt.Println("Error fetching: ", err)
+		return
 	}
+
 	td, err := ParseTorrent(file)
 	if err != nil {
 		fmt.Println(err)
+		return
 	}
 
 	fmt.Println(td.Announce)
-
 	fmt.Println(td.InfoHash)
+	peers, err := Announce(td.InfoHash, td.Info.Length, 0, 0, td.Announce)
+	for i, peer := range peers {
+		fmt.Printf("%d:%s:%d\n", i+1, peer.IP, peer.Port)
+		conn, err := net.DialTimeout("tcp", peers[0].IP.String()+":"+fmt.Sprintf("%d", peers[0].Port), 3*time.Second)
+		if err != nil {
+			fmt.Println("Error talking to peers")
+			continue
+		}
 
-	left := td.Info.Length
-	announceUrl := td.Announce +
-
-		"?info_hash=" + UrlEncodeBytes(td.InfoHash) +
-
-		"&peer_id=" + UrlEncodeBytes(GeneratePeerID()) +
-
-		"&port=6881" +
-
-		"&uploaded=0" +
-
-		"&downloaded=0" +
-
-		"&left=" + fmt.Sprintf("%d", left) +
-		"&compact=1"
-
-	resp, err := http.Get(announceUrl)
-	if err != nil {
-		fmt.Println("Error fetching: ", err)
+		defer conn.Close()
 	}
-	body, err := io.ReadAll(resp.Body)
-	if err != nil {
-		fmt.Println("Error fetching: ", err)
-	}
-	fmt.Println(string(body))
-	decoded, _, err := Decode(body)
-	if err != nil {
-		fmt.Println("Error decoding resp: ", err)
-	}
-	fmt.Print(decoded)
 }

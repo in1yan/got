@@ -22,15 +22,21 @@ func main() {
 
 	fmt.Println(td.Announce)
 	fmt.Println(td.InfoHash)
-	peers, err := Announce(td.InfoHash, td.Info.Length, 0, 0, td.Announce)
+	pid := GeneratePeerID()
+	peers, err := Announce(pid, td.InfoHash, td.Info.Length, 0, 0, td.Announce)
 	for i, peer := range peers {
 		fmt.Printf("%d:%s:%d\n", i+1, peer.IP, peer.Port)
-		conn, err := net.DialTimeout("tcp", peers[0].IP.String()+":"+fmt.Sprintf("%d", peers[0].Port), 3*time.Second)
+		conn, err := net.DialTimeout("tcp", peer.IP.String()+":"+fmt.Sprintf("%d", peers[0].Port), 3*time.Second)
 		if err != nil {
 			fmt.Println("Error talking to peers")
 			continue
 		}
-
-		defer conn.Close()
+		resp, err := InitiateHandshake(conn, Handshake{Pid: pid, Pstr: "BitTorrent protocol", Infohash: td.InfoHash})
+		if err != nil {
+			fmt.Println(err)
+		}
+		fmt.Println(resp)
+		conn.Close()
+		time.Sleep(500 * time.Millisecond)
 	}
 }

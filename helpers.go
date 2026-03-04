@@ -8,6 +8,8 @@ import (
 	"io"
 	"net"
 	"net/http"
+
+	"github.com/in1yan/got/parser"
 )
 
 type Peer struct {
@@ -61,7 +63,7 @@ func Announce(peerID []byte, infohash []byte, left int, downloaded int, uploaded
 	if err != nil {
 		return nil, err
 	}
-	decoded, _, err := Decode(body)
+	decoded, _, err := parser.Decode(body)
 	if err != nil {
 		return nil, err
 	}

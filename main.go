@@ -5,16 +5,21 @@ import (
 	"net"
 	"os"
 	"time"
+
+	"github.com/in1yan/got/message"
+	"github.com/in1yan/got/parser"
 )
 
 func main() {
+	fmt.Println(message.Greet())
 	file, err := os.ReadFile("torrents/debian-13.2.0-amd64-netinst.iso.torrent")
+	var resp Handshake
 	if err != nil {
 		fmt.Println("Error fetching: ", err)
 		return
 	}
 
-	td, err := ParseTorrent(file)
+	td, err := parser.ParseTorrent(file)
 	if err != nil {
 		fmt.Println(err)
 		return
@@ -31,12 +36,14 @@ func main() {
 			fmt.Println("Error talking to peers")
 			continue
 		}
-		resp, err := InitiateHandshake(conn, Handshake{Pid: pid, Pstr: "BitTorrent protocol", Infohash: td.InfoHash})
+		resp, err = InitiateHandshake(conn, Handshake{Pid: pid, Pstr: "BitTorrent protocol", Infohash: td.InfoHash})
 		if err != nil {
 			fmt.Println(err)
+			continue
 		}
-		fmt.Println(resp)
 		conn.Close()
 		time.Sleep(500 * time.Millisecond)
+		break
 	}
+	fmt.Println(resp)
 }
